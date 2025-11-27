@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balatro Strategy Timeline: Optimized Cash Out</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #1E1E1E; color: #EEE; font-family: Arial, sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        
+        /* Header */
+        #header { background-color: #333; padding: 10px 20px; display: flex; align-items: center; gap: 10px; height: 50px; }
+        button { padding: 8px 16px; border: none; cursor: pointer; font-weight: bold; color: white; border-radius: 4px; }
+        .btn-gray { background-color: #555; } .btn-gray:hover { background-color: #666; }
+        .btn-nav { background-color: #444; width: 80px; } .btn-nav:hover { background-color: #555; }
+        #step-label { flex-grow: 1; text-align: center; font-size: 18px; font-weight: bold; }
+
+        /* Main Layout */
+        #main { display: flex; flex: 1; padding: 20px; gap: 20px; overflow: hidden; }
+        #timeline-col { flex: 3; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+        #stats-col { flex: 1; background-color: #252525; padding: 15px; display: flex; flex-direction: column; border-radius: 8px; min-width: 300px; }
+
+        /* Strategy Frames */
+        .strat-frame { background-color: #252525; border: 2px solid #333; border-radius: 4px; display: flex; flex-direction: column; }
+        .strat-header { padding: 8px 15px; display: flex; justify-content: space-between; align-items: center; color: black; font-weight: bold; }
+        .strat-body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+        
+        .zone-row { display: flex; align-items: center; min-height: 60px; }
+        .zone-label { width: 120px; text-align: right; color: #AAA; font-size: 12px; margin-right: 15px; font-weight: bold; }
+        .card-container { display: flex; gap: 4px; flex-wrap: wrap; }
+
+        /* Cards */
+        .card { 
+            width: 70px; height: 45px; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            font-size: 10px; text-align: center; color: black; font-weight: bold;
+            border-radius: 3px; border: 1px solid rgba(0,0,0,0.2);
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+        }
+        .card-val { font-size: 9px; margin-top: 2px; }
+        .status-burned { background-color: #333 !important; color: #666 !important; border: 1px solid #444; }
+        .status-blocked { background-color: #444 !important; color: #AAA !important; border: 1px dashed #666; }
+        .status-picked { border: 2px solid white; transform: scale(1.05); }
+
+        /* Stats Table */
+        #stats-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 20px; }
+        #stats-table th { text-align: left; border-bottom: 1px solid #555; padding: 5px; color: #AAA; }
+        #stats-table td { padding: 4px 5px; border-bottom: 1px solid #333; }
+        .delta-pos { color: #90EE90; } .delta-neg { color: #FF6347; } .delta-neu { color: #888; }
+
+        /* Graph */
+        #chart-container { flex: 1; position: relative; min-height: 200px; }
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <button class="btn-gray" onclick="generateSeed()">New Seed</button>
+    <button class="btn-nav" onclick="moveStep(-1)">&lt; Prev</button>
+    <button class="btn-nav" onclick="moveStep(1)">Next &gt;</button>
+    <div id="step-label">Step: 0</div>
+    <button class="btn-gray" onclick="moveStep(1000)">+50 &gt;&gt;</button>
+</div>
+
+<div id="main">
+    <div id="timeline-col">
+        <!-- Strategy A -->
+        <div class="strat-frame">
+            <div class="strat-header" style="background-color: #4682B4;">
+                <span>STRATEGY A: USE FIRST (BLOCK B/C)</span>
+                <span id="desc-a" style="font-weight: normal; font-style: italic; font-size: 12px; color: #222;"></span>
+                <div>
+                    <span id="depth-a" style="font-size: 12px; margin-right: 15px;">Depth: 0</span>
+                    <span id="val-a" style="font-family: monospace; font-size: 14px;">$0.00</span>
+                </div>
+            </div>
+            <div class="strat-body">
+                <div class="zone-row"><div class="zone-label">HAND:</div><div class="card-container" id="hand-a"></div></div>
+                <div class="zone-row"><div class="zone-label">PACK:</div><div class="card-container" id="pack-a"></div></div>
+                <div class="zone-row"><div class="zone-label">QUEUE:</div><div class="card-container" id="queue-a"></div></div>
+            </div>
+        </div>
+
+        <!-- Strategy B -->
+        <div class="strat-frame">
+            <div class="strat-header" style="background-color: #E9967A;">
+                <span>STRATEGY B: SMART HOLD</span>
+                <span id="desc-b" style="font-weight: normal; font-style: italic; font-size: 12px; color: #222;"></span>
+                <div>
+                    <span id="depth-b" style="font-size: 12px; margin-right: 15px;">Depth: 0</span>
+                    <span id="val-b" style="font-family: monospace; font-size: 14px;">$0.00</span>
+                </div>
+            </div>
+            <div class="strat-body">
+                <div class="zone-row"><div class="zone-label">HAND:</div><div class="card-container" id="hand-b"></div></div>
+                <div class="zone-row"><div class="zone-label">PACK:</div><div class="card-container" id="pack-b"></div></div>
+                <div class="zone-row"><div class="zone-label">QUEUE:</div><div class="card-container" id="queue-b"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="stats-col">
+        <div style="font-weight: bold; margin-bottom: 10px; text-align: center;">CARD DISTRIBUTION</div>
+        <div style="overflow-y: auto; flex: 1; margin-bottom: 20px;">
+            <table id="stats-table">
+                <thead><tr><th>Card</th><th>A</th><th>B</th><th>Δ</th></tr></thead>
+                <tbody id="stats-body"></tbody>
+            </table>
+        </div>
+        <div style="font-weight: bold; margin-bottom: 5px; text-align: center;">VALUE OVER TIME</div>
+        <div id="chart-container">
+            <canvas id="valueChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- CONFIGURATION ---
+const TIERS = {
+    "S": {val: 10, color: "#FFD700", cards: ["Hermit", "Death", "Magician", "Devil", "Fool"]},
+    "A": {val: 7,  color: "#9370DB", cards: ["Temperance", "Strength", "Hanged Man"]},
+    "B": {val: 4,  color: "#87CEEB", cards: ["Judgement", "Empress", "World", "Sun", "Star", "Moon"]},
+    "C": {val: 1,  color: "#A9A9A9", cards: ["Chariot", "Hierophant", "Lovers", "Tower", "Wheel", "High Priestess"]}
+};
+
+const CARD_MAP = {};
+const POOL = [];
+for (const [tier, data] of Object.entries(TIERS)) {
+    for (const card of data.cards) {
+        CARD_MAP[card] = {val: data.val, color: data.color, tier: tier};
+        POOL.push(card);
+    }
+}
+
+const EMPEROR_EV = 9.6;
+const INSTANT_USE_CARDS = new Set(["Hermit", "Temperance"]);
+
+// --- STATE ---
+let seedQueue = [];
+let historyA = [];
+let historyB = [];
+let stepIndex = 0;
+let chartInstance = null;
+
+// --- LOGIC ---
+
+function getCardVal(name) {
+    if (name === "Emperor") return EMPEROR_EV;
+    return CARD_MAP[name] ? CARD_MAP[name].val : 0;
+}
+
+function getCardColor(name) {
+    if (name === "Emperor") return "#FF4500";
+    return CARD_MAP[name] ? CARD_MAP[name].color : "#FFF";
+}
+
+function canUseBeforePack(card, lastUsed) {
+    if (INSTANT_USE_CARDS.has(card)) return true;
+    if (card === "Fool") {
+        if (lastUsed === "Hermit" || lastUsed === "Temperance" || lastUsed === "Death") return true;
+    }
+    return false;
+}
+
+function generateSeed() {
+    const fullPool = [...POOL, "Emperor"];
+    seedQueue = [];
+    for (let i = 0; i < 200000; i++) {
+        seedQueue.push(fullPool[Math.floor(Math.random() * fullPool.length)]);
+    }
+    precomputeTimelines();
+    stepIndex = 0;
+    updateDisplay();
+    updateChart();
+}
+
+function precomputeTimelines() {
+    historyA = [];
+    historyB = [];
+    
+    let valA = 0, valB = 0;
+    let idxA = 0, idxB = 0;
+    let countsA = {}, countsB = {};
+    let lastUsedA = null;
+
+    const cycleCount = 8000;
+    const packSize = 5;
+
+    for (let i = 0; i < cycleCount; i++) {
+        // Run Cycle A
+        let resA = runCycleA(i+1, valA, idxA, {...countsA}, lastUsedA, packSize);
+        historyA.push(...resA.steps);
+        valA = resA.val; idxA = resA.idx; countsA = resA.counts; lastUsedA = resA.lastUsed;
+
+        // Run Cycle B
+        let resB = runCycleB(i+1, valB, idxB, {...countsB}, packSize);
+        historyB.push(...resB.steps);
+        valB = resB.val; idxB = resB.idx; countsB = resB.counts;
+
+        // Sync Lengths
+        const maxLen = Math.max(historyA.length, historyB.length);
+        while (historyA.length < maxLen) {
+            let last = {...historyA[historyA.length - 1]};
+            last.desc = "Waiting for Strategy B...";
+            historyA.push(last);
+        }
+        while (historyB.length < maxLen) {
+            let last = {...historyB[historyB.length - 1]};
+            last.desc = "Waiting for Strategy A...";
+            historyB.push(last);
+        }
+    }
+}
+
+function runCycleA(cycleNum, val, idx, counts, lastUsed, packSize) {
+    let steps = [];
+    let hand = ["Emperor"];
+    let pack = [];
+    
+    const getNext = () => seedQueue[idx++];
+
+    steps.push({idx, h: [...hand], p: [], v: val, c: {...counts}, desc: `Cycle ${cycleNum} Start`});
+
+    // 1. Use Emperor
+    hand = [];
+    let empCards = [];
+    let burned = [];
+
+    while (empCards.length < 1) {
+        let c = getNext();
+        if (c === "Emperor") burned.push(c);
+        else empCards.push(c);
+    }
+    while (empCards.length < 2) {
+        let c = getNext();
+        if (c === "Emperor") burned.push(c);
+        else if (empCards.includes(c)) burned.push(c);
+        else empCards.push(c);
+    }
+
+    hand = [...empCards];
+    empCards.forEach(c => counts[c] = (counts[c] || 0) + 1);
+    
+    steps.push({idx, h: [...hand], p: [], v: val, c: {...counts}, desc: "Used Emperor", burned: [...burned]});
+
+    // 2. Manage Hand (Use Instant Cards Only)
+    let tempHand = [...hand];
+    hand = [];
+    let usedCards = [];
+
+    for (let c of tempHand) {
+        if (canUseBeforePack(c, lastUsed)) {
+            val += getCardVal(c);
+            lastUsed = c;
+            usedCards.push(c);
+            steps.push({idx, h: [...hand, ...tempHand.filter(x => !usedCards.includes(x) && !hand.includes(x))], p: [], v: val, c: {...counts}, desc: `Used ${c}`});
+        } else {
+            hand.push(c);
+        }
+    }
+
+    let blockerDesc = hand.length > 0 ? `Holding ${hand.join(", ")} to block` : "Hand empty";
+    steps.push({idx, h: [...hand], p: [], v: val, c: {...counts}, desc: blockerDesc});
+
+    // 3. Open Pack
+    pack = [];
+    burned = [];
+    while (pack.length < packSize) {
+        let c = getNext();
+        if (hand.includes(c)) burned.push(c);
+        else if (pack.includes(c)) burned.push(c);
+        else pack.push(c);
+    }
+    steps.push({idx, h: [...hand], p: [...pack], v: val, c: {...counts}, desc: "Opened Pack", burned: [...burned]});
+
+    // 4. Cash Out Hand (NEW LOGIC)
+    // Now that pack is open, we use whatever we were holding to make room/get value
+    if (hand.length > 0) {
+        let cashedOut = [];
+        while(hand.length > 0) {
+            let c = hand.shift();
+            val += getCardVal(c);
+            cashedOut.push(c);
+        }
+        steps.push({idx, h: [], p: [...pack], v: val, c: {...counts}, desc: `Pack Open. Used held cards: ${cashedOut.join(", ")}`});
+    }
+
+    // 5. Pick Best
+    let bestPack = pack.reduce((a, b) => getCardVal(a) > getCardVal(b) ? a : b);
+
+    if (bestPack === "Emperor") {
+        let empLoot = [];
+        let empBurned = [];
+        while (empLoot.length < 1) {
+            let c = getNext();
+            if (c === "Emperor") empBurned.push(c);
+            else empLoot.push(c);
+        }
+        while (empLoot.length < 2) {
+            let c = getNext();
+            if (c === "Emperor") empBurned.push(c);
+            else if (empLoot.includes(c)) empBurned.push(c);
+            else empLoot.push(c);
+        }
+        
+        let lootVal = empLoot.reduce((sum, c) => sum + getCardVal(c), 0);
+        val += lootVal;
+        empLoot.forEach(c => counts[c] = (counts[c] || 0) + 1);
+        
+        hand = [...empLoot];
+        steps.push({idx, h: [...hand], p: [...pack], v: val, c: {...counts}, desc: `Picked Emperor -> Got ${empLoot.join(", ")}`, burned: [...empBurned]});
+    } else {
+        val += getCardVal(bestPack);
+        counts[bestPack] = (counts[bestPack] || 0) + 1;
+        hand.push(bestPack);
+        
+        steps.push({idx, h: [...hand], p: [...pack], v: val, c: {...counts}, desc: `Picked ${bestPack}. Cycle Done.`});
+    }
+
+    hand = []; 
+    return {steps, val, idx, counts, lastUsed};
+}
+
+function runCycleB(cycleNum, val, idx, counts, packSize) {
+    let steps = [];
+    let hand = ["Emperor"];
+    let pack = [];
+    
+    const getNext = () => seedQueue[idx++];
+
+    steps.push({idx, h: [...hand], p: [], v: val, c: {...counts}, desc: `Cycle ${cycleNum} Start`});
+
+    // 1. Open Pack (Block Emperor)
+    pack = [];
+    let burned = [];
+    while (pack.length < packSize) {
+        let c = getNext();
+        if (c === "Emperor") burned.push(c);
+        else if (pack.includes(c)) burned.push(c);
+        else pack.push(c);
+    }
+    steps.push({idx, h: [...hand], p: [...pack], v: val, c: {...counts}, desc: "Opened Pack (Emperor Blocked)", burned: [...burned]});
+
+    // 2. Decision
+    let sTiers = pack.filter(c => getCardVal(c) >= 10);
+
+    if (sTiers.length > 0) {
+        // Pick First
+        let bestPack = pack.reduce((a, b) => getCardVal(a) > getCardVal(b) ? a : b);
+        val += getCardVal(bestPack);
+        counts[bestPack] = (counts[bestPack] || 0) + 1;
+        
+        steps.push({idx, h: ["Emperor"], p: [], v: val, c: {...counts}, desc: `Found S-Tier! Picked ${bestPack}.`});
+
+        // Use Emperor (No Filter)
+        let empCards = [];
+        burned = [];
+        while (empCards.length < 1) {
+            let c = getNext();
+            if (c === "Emperor") burned.push(c);
+            else empCards.push(c);
+        }
+        while (empCards.length < 2) {
+            let c = getNext();
+            if (c === "Emperor") burned.push(c);
+            else if (empCards.includes(c)) burned.push(c);
+            else empCards.push(c);
+        }
+        val += empCards.reduce((sum, c) => sum + getCardVal(c), 0);
+        empCards.forEach(c => counts[c] = (counts[c] || 0) + 1);
+        
+        steps.push({idx, h: [...empCards], p: [], v: val, c: {...counts}, desc: "Used Emperor (No Filter)", burned: [...burned]});
+
+    } else {
+        // Filter First
+        let empCards = [];
+        burned = [];
+        while (empCards.length < 1) {
+            let c = getNext();
+            if (c === "Emperor") burned.push(c);
+            else if (pack.includes(c)) burned.push(c);
+            else empCards.push(c);
+        }
+        while (empCards.length < 2) {
+            let c = getNext();
+            if (c === "Emperor") burned.push(c);
+            else if (pack.includes(c)) burned.push(c);
+            else if (empCards.includes(c)) burned.push(c);
+            else empCards.push(c);
+        }
+        val += empCards.reduce((sum, c) => sum + getCardVal(c), 0);
+        empCards.forEach(c => counts[c] = (counts[c] || 0) + 1);
+        
+        steps.push({idx, h: [...empCards], p: [...pack], v: val, c: {...counts}, desc: "Used Emperor (Filtered)", burned: [...burned]});
+
+        let bestPack = pack.reduce((a, b) => getCardVal(a) > getCardVal(b) ? a : b);
+        val += getCardVal(bestPack);
+        counts[bestPack] = (counts[bestPack] || 0) + 1;
+        
+        steps.push({idx, h: [], p: [], v: val, c: {...counts}, desc: `Picked ${bestPack}. Cycle Done.`});
+    }
+
+    return {steps, val, idx, counts};
+}
+
+// --- UI RENDERING ---
+
+function createCardDiv(name, status) {
+    const div = document.createElement('div');
+    div.className = 'card';
+    
+    let val = getCardVal(name);
+    let color = getCardColor(name);
+    let text = name;
+    let subtext = `$${val.toFixed(1)}`;
+
+    div.style.backgroundColor = color;
+
+    if (status === 'burned') {
+        div.classList.add('status-burned');
+        subtext = "(BURNED)";
+    } else if (status === 'blocked') {
+        div.classList.add('status-blocked');
+        subtext = "(BLOCKED)";
+    } else if (status === 'picked') {
+        div.classList.add('status-picked');
+        subtext = `(+$${val.toFixed(1)})`;
+    }
+
+    div.innerHTML = `<div>${text}</div><div class="card-val">${subtext}</div>`;
+    return div;
+}
+
+function renderFrame(strat, state) {
+    document.getElementById(`desc-${strat}`).innerText = state.desc;
+    document.getElementById(`depth-${strat}`).innerText = `Depth: ${state.idx}`;
+    document.getElementById(`val-${strat}`).innerText = `$${state.v.toFixed(2)}`;
+
+    const renderZone = (id, cards, statusFn) => {
+        const container = document.getElementById(id);
+        container.innerHTML = '';
+        cards.forEach(c => container.appendChild(createCardDiv(c, statusFn ? statusFn(c) : 'normal')));
+    };
+
+    renderZone(`hand-${strat}`, state.h, c => c === "Emperor" ? 'blocked' : 'picked');
+    renderZone(`pack-${strat}`, state.p, null);
+    
+    const qContainer = document.getElementById(`queue-${strat}`);
+    qContainer.innerHTML = '';
+    
+    if (state.burned) {
+        state.burned.forEach(c => qContainer.appendChild(createCardDiv(c, 'burned')));
+    }
+    for (let i = 0; i < 8; i++) {
+        qContainer.appendChild(createCardDiv(seedQueue[state.idx + i], 'normal'));
+    }
+}
+
+function updateStats(countsA, countsB) {
+    const tbody = document.getElementById('stats-body');
+    tbody.innerHTML = '';
+    
+    const allCards = new Set([...Object.keys(countsA), ...Object.keys(countsB)]);
+    const sortedCards = Array.from(allCards).sort((a, b) => {
+        if (a === "Emperor") return -1;
+        if (b === "Emperor") return 1;
+        return getCardVal(b) - getCardVal(a);
+    });
+
+    sortedCards.forEach(card => {
+        const a = countsA[card] || 0;
+        const b = countsB[card] || 0;
+        const delta = b - a;
+        
+        const row = document.createElement('tr');
+        let deltaClass = delta > 0 ? 'delta-pos' : (delta < 0 ? 'delta-neg' : 'delta-neu');
+        let deltaStr = delta > 0 ? `+${delta}` : `${delta}`;
+        
+        row.innerHTML = `<td>${card}</td><td>${a}</td><td>${b}</td><td class="${deltaClass}">${deltaStr}</td>`;
+        tbody.appendChild(row);
+    });
+}
+
+function updateChart() {
+    const ctx = document.getElementById('valueChart').getContext('2d');
+    
+    const labels = historyA.map((_, i) => i);
+    const dataA = historyA.map(s => s.v);
+    const dataB = historyB.map(s => s.v);
+
+    if (chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'Strategy A', data: dataA, borderColor: '#4682B4', borderWidth: 2, pointRadius: 0 },
+                { label: 'Strategy B', data: dataB, borderColor: '#E9967A', borderWidth: 2, pointRadius: 0 }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { color: '#DDD' } } },
+            scales: {
+                x: { display: false },
+                y: { ticks: { color: '#888' }, grid: { color: '#333' } }
+            }
+        }
+    });
+}
+
+function updateChartCursor() {
+    if (!chartInstance) return;
+    // Chart.js annotation requires plugin, simple approach: just highlight point?
+    // For simplicity in this single-file solution, we won't add complex annotations.
+    // The user can hover the chart.
+}
+
+function updateDisplay() {
+    const maxStep = Math.max(historyA.length, historyB.length) - 1;
+    stepIndex = Math.max(0, Math.min(stepIndex, maxStep));
+    
+    document.getElementById('step-label').innerText = `Step: ${stepIndex}`;
+    
+    const stateA = historyA[Math.min(stepIndex, historyA.length - 1)];
+    const stateB = historyB[Math.min(stepIndex, historyB.length - 1)];
+    
+    renderFrame('a', stateA);
+    renderFrame('b', stateB);
+    updateStats(stateA.c, stateB.c);
+}
+
+function moveStep(delta) {
+    stepIndex += delta;
+    updateDisplay();
+}
+
+// Init
+generateSeed();
+
+</script>
+</body>
+</html>
